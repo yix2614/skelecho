@@ -544,7 +544,10 @@ dialog::backdrop{background:#09090970;backdrop-filter:blur(3px)}
 .section-head a{color:inherit;text-decoration:none}
 .section-head a:hover{text-decoration:underline;text-underline-offset:3px}
 .actions{position:relative}
-.contents .site-credit{margin-top:22px}
+.contents :is(.site-credit,.site-copyright){margin-top:22px}
+.site-copyright{display:block;width:fit-content;color:var(--text-muted);font-size:12px;line-height:20px;letter-spacing:-.18px;text-decoration:none}
+.site-copyright:hover{color:var(--foreground);text-decoration:underline;text-underline-offset:3px}
+.shell:not(.lab)>footer .site-copyright{margin-inline:auto}
 .site-credit{color:var(--text-muted);font-size:13px;line-height:20px;letter-spacing:-.18px}
 .site-credit span{display:block;font-size:12px}
 .site-credit a{color:var(--text-secondary);font-weight:450;text-decoration:none}
@@ -570,6 +573,7 @@ dialog::backdrop{background:#09090970;backdrop-filter:blur(3px)}
 @media(max-width:590px){
   .stage:first-child{margin-top:var(--space-3);padding-top:var(--space-5)}
   .lab>footer{padding-block:var(--space-4)}
+  .lab>footer .site-copyright{flex-basis:100%}
   .pair:not(.overlay){gap:var(--space-4)}
 }
 @media(max-width:370px){

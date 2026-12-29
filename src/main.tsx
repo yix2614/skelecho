@@ -89,6 +89,10 @@ const chapters=[
   ['grouping','When to merge'],['text-sizing','Text sizing'],['examples','Examples']
 ] as const
 
+function Copyright(){
+  return <a className="site-copyright" href={repository+'#license'} title="Copyright and license">© 2026 Yi Xiang</a>
+}
+
 function Credits(){
   return <>
     <div className="site-credit">
@@ -137,6 +141,7 @@ function Contents(){
       {chapters.map(([id,title])=><a key={id} href={'#'+id} aria-current={active===id?'location':undefined}>{title}</a>)}
     </div>
     <Credits/>
+    <Copyright/>
   </nav>
 }
 
@@ -644,7 +649,7 @@ function App(){
       </header>
       {!design&&<Contents/>}
       {design?<Suspense fallback={null}><DesignSystem theme={theme}/></Suspense>:<Gallery/>}
-      {!design&&<footer><Credits/></footer>}
+      <footer>{!design&&<Credits/>}<Copyright/></footer>
     </div>
     {import.meta.env.PROD&&<Analytics/>}
   </MotionConfig>

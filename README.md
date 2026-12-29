@@ -80,6 +80,8 @@ Found SkelEcho useful? [Star it on GitHub](https://github.com/yix2614/skelecho) 
 
 ## License
 
+Copyright © 2026 Yi Xiang
+
 The original SkelEcho skill, source code, and documentation are available under the [MIT License](LICENSE). You may use, modify, and distribute them commercially. Include the copyright and permission notice when distributing copies or substantial portions. A public credit is optional and does not replace that notice.
 
 The SkelEcho name and logo are excluded from the MIT License. All rights reserved.
