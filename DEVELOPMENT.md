@@ -1,6 +1,6 @@
 # SkelEcho development guide
 
-[Installation and usage](README.md) · [Live examples](https://silhouette-wine.vercel.app/#examples) · [Citation and license](README.md#citation)
+[Installation and usage](README.md) · [Live examples](https://skelecho.vercel.app/#examples) · [Citation and license](README.md#citation)
 
 ## Choose a rendering target
 

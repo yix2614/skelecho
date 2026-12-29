@@ -2,7 +2,7 @@
 
 SkelEcho helps your coding agent build skeleton loading states from your existing components and keep them in sync as your UI changes. Preview a skeleton in your app, refine it in conversation and apply it when you're ready.
 
-[Live demo](https://silhouette-wine.vercel.app/) · [14 examples](https://silhouette-wine.vercel.app/#examples) · [Read the skill](.agents/skills/skelecho/SKILL.md) · [Development guide](DEVELOPMENT.md)
+[Live demo](https://skelecho.vercel.app/) · [14 examples](https://skelecho.vercel.app/#examples) · [Read the skill](.agents/skills/skelecho/SKILL.md) · [Development guide](DEVELOPMENT.md)
 
 ## Install once
 
@@ -64,9 +64,11 @@ Open [localhost:47120](http://127.0.0.1:47120/) or [the in-place preview](http:/
 
 Run `npm run build` for a production build. For Vercel, use the Vite preset and publish `dist`. For browser tests, keep the dev server running and run `npm test` in a second terminal with Chrome and Playwright installed. See the [development guide](DEVELOPMENT.md) for template generation and regression checks.
 
+The public demo uses Vercel Web Analytics to count visits and page views. The skill itself sends no usage data to SkelEcho.
+
 ## Citation
 
-If you share a demo, article, or project built with SkelEcho, a credit is welcome and optional. Choose **Copy citation** in the [installation section](https://silhouette-wine.vercel.app/#agent-skill) or copy this Markdown into your README.
+If you share a demo, article, or project built with SkelEcho, a credit is welcome and optional. Choose **Copy citation** in the [installation section](https://skelecho.vercel.app/#agent-skill) or copy this Markdown into your README.
 
 ```md
 Loading states built with [SkelEcho](https://github.com/yix2614/skelecho) by [Yi Xiang](https://github.com/yix2614).

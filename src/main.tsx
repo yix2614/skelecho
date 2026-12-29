@@ -6,6 +6,7 @@ import {QuotesIcon} from '@phosphor-icons/react/dist/icons/Quotes'
 import {GithubLogoIcon} from '@phosphor-icons/react/dist/icons/GithubLogo'
 import {StarIcon} from '@phosphor-icons/react/dist/icons/Star'
 import {createRoot} from 'react-dom/client'
+import {Analytics} from '@vercel/analytics/react'
 import {lazy,memo,Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react'
 import {MotionConfig} from 'motion/react'
 import {ArrowClockwiseIcon} from '@phosphor-icons/react/dist/icons/ArrowClockwise'
@@ -645,6 +646,7 @@ function App(){
       {design?<Suspense fallback={null}><DesignSystem theme={theme}/></Suspense>:<Gallery/>}
       {!design&&<footer><Credits/></footer>}
     </div>
+    {import.meta.env.PROD&&<Analytics/>}
   </MotionConfig>
 }
 applyTheme(getSavedTheme())
