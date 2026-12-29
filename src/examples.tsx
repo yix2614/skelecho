@@ -1,4 +1,4 @@
-import {Fragment} from 'react'
+import {Fragment,type CSSProperties} from 'react'
 import {useExampleValue,basis,alternate,slots} from './example-state'
 import {BookmarkSimpleIcon} from '@phosphor-icons/react/dist/icons/BookmarkSimple'
 import {HeartIcon} from '@phosphor-icons/react/dist/icons/Heart'
@@ -20,10 +20,10 @@ import author from './assets/yi-xiang-avatar.jpg'
 import mina from './assets/mina.jpg'
 import leo from './assets/leo.jpg'
 
-export const samples=['Blog post','Notification list','Order summary','Project board','Team access','Product card','Profile','Social feed','Chat thread','Dashboard','Settings','Product grid','Article'] as const
+export const samples=['Blog post','Notification list','Order summary','Project board','Team access','Product card','Profile','Social feed','Chat thread','Dashboard','Settings','Slider','Product grid','Article'] as const
 export type Sample=typeof samples[number]
 const colors=['#ff6023','#b6bf89','#f2d957','#7d9fbc']
-export function Byline({social=false}){
+function Byline({social=false}){
   return <div className="byline row">
     <div className="avatar"><img alt="" src={author}/></div>
     <div className="fill"><span className="medium">Yi Xiang</span>
@@ -163,6 +163,7 @@ export function Example({kind,long}:{kind:Sample,long:boolean}){
     case 'Team access':return <TeamAccess long={long}/>
     case 'Notification list':return <Notifications long={long}/>
     case 'Profile':return <Profile long={long}/>
+    case 'Slider':return <PhotoSlider long={long}/>
     case 'Settings':return <Settings long={long}/>
     case 'Product card':return <Product long={long}/>
     case 'Social feed':return <Social long={long}/>
@@ -212,6 +213,27 @@ function Profile({long}:{long:boolean}){
       <div className="row audience"><span>{following?'1,285':'1,284'} followers</span><span className="sub">216 following</span></div>
     </div>
   </article>
+}
+
+function PhotoSlider({long}:{long:boolean}){
+  const [level,setLevel]=useExampleValue('saturation')
+  const label=long?'Photo saturation':'Saturation'
+  return <div className="panel photo-editor">
+    <div className="hero">
+      <img src={field} alt="A field under a blue sky" style={{filter:`saturate(${level}%)`}}/>
+    </div>
+    <div className="body adjustment">
+      <div className="row">
+        <span className="medium fill">{label}</span>
+        <span className="readout sub" aria-hidden="true">{level}%</span>
+      </div>
+      <div className="photo-range">
+        <span className="rail" aria-hidden="true" style={{'--level':level+'%'} as CSSProperties}/>
+        <input type="range" aria-label={label} min={0} max={100} value={level}
+          aria-valuetext={level+'%'} onChange={e=>setLevel(e.currentTarget.valueAsNumber)}/>
+      </div>
+    </div>
+  </div>
 }
 
 function Settings({long}:{long:boolean}){

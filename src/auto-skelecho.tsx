@@ -1,9 +1,10 @@
-import plan from './silhouette-plan.json'
+import plan from './skelecho-plan.json'
 import {flushSync} from 'react-dom'
 import {useLayoutEffect,useMemo,useState,type RefObject} from 'react'
-import {capture,simplify,fit,type Capture,type Layout} from './scan'
+import {capture,simplify,type Capture} from './scan'
+import {SkelEchoShapes} from './skelecho'
 
-export function AutoSilhouette({source,lastLine,measured}:{
+export default function AutoSkelEcho({source,lastLine,measured}:{
   source:RefObject<HTMLElement|null>,lastLine:number,measured?:boolean
 }){
   const [tree,setTree]=useState<Capture>()
@@ -47,19 +48,5 @@ export function AutoSilhouette({source,lastLine,measured}:{
       node.removeEventListener('change',schedule,true)
     }
   },[source,measured])
-  return <SilhouetteShapes layout={layout} lastLine={lastLine}/>
-}
-
-export function SilhouetteShapes({layout,lastLine}:{layout?:Layout,lastLine:number}){
-  return <div className="measured" style={{height:layout?.height}}>
-    {layout?.boxes.map((shape,i)=>{
-      const style=fit(shape,lastLine)
-      if(shape.kind==='frame')return <i key={i} className="measured-part frame" style={style}/>
-      const phase=(style.top+style.height/2)/Math.max(1,layout.height)
-      // Offset the shared 105° sweep so adjacent shapes light up together.
-      const offset=style.left+(layout.height/2-style.top)*Math.tan(Math.PI/12)
-      const appearance={...style,'--phase':phase.toFixed(3),'--shine-x':offset+'px'}
-      return <i key={i} className={'bone measured-part '+shape.kind} style={appearance}/>
-    })}
-  </div>
+  return <SkelEchoShapes layout={layout} lastLine={lastLine}/>
 }

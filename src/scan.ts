@@ -143,7 +143,7 @@ export function capture(root:HTMLElement,plan:Rule[]=[],measured=false):Capture 
     if(room>0)return room
   }
   for(const rule of plan)for(const el of root.querySelectorAll(rule.selector)){
-    if(instructions.has(el))throw Error('Overlapping silhouette rules for '+rule.selector)
+    if(instructions.has(el))throw Error('Overlapping skelecho rules for '+rule.selector)
     // The static preview keeps grouping decisions while measuring known copy.
     instructions.set(el,measured&&rule.source?{...rule,source:'static'}:rule)
   }

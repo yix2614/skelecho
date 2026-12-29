@@ -3,15 +3,17 @@ const {chromium}=require(require.resolve('playwright',{paths:[
 ]}))
 const fs=require('node:fs')
 const plan=require('./tools/validate-plan.cjs')
-const base=process.env.SILHOUETTE_TEST_URL||'http://127.0.0.1:47120'
-const out=require('node:path').join(require('node:os').tmpdir(),'check-silhouette-47120')+'/'
+const exampleCount=14
+const previewServer=process.env.SKELECHO_PREVIEW_URL||process.env.SILHOUETTE_PREVIEW_URL
+const base=process.env.SKELECHO_TEST_URL||process.env.SILHOUETTE_TEST_URL||'http://127.0.0.1:47120'
+const out=require('node:path').join(require('node:os').tmpdir(),'check-skelecho-47120')+'/'
 fs.mkdirSync(out,{recursive:true})
 async function auditMedia(page){
   const svgs=Object.fromEntries(fs.readdirSync('public/prebuilt').filter(n=>n.endsWith('.svg')).map(n=>[n.slice(0,-4),fs.readFileSync('public/prebuilt/'+n,'utf8')]))
   for(const mode of ['estimated','measured']){
     await page.goto(base+'/?animation=still&width='+mode)
     await page.addStyleTag({content:'.stage .pair{width:calc(608px + var(--space-6))!important}'})
-    await page.waitForSelector('#article .ghost .bone')
+    await page.waitForSelector(mode==='measured'?'#article .ghost > .measured .bone':'#article .template .bone')
     const report=await page.evaluate(async({mode,svgs})=>{
       await document.fonts.ready
       await Promise.all(Array.from(document.images,i=>i.decode()))
@@ -118,7 +120,7 @@ async function reviewLoading(browser){
   const first=await inspect('')
   await checkArticle(2)
   await checkPost()
-  if(first.length!==13||!await page.locator('#social-feed .actual .diptych').count())throw Error('Missing original fixtures')
+  if(first.length!==exampleCount||!await page.locator('#social-feed .actual .diptych').count())throw Error('Missing original fixtures')
   // Check the stable layout against its expected anchors, independently of
   // the loaded example. Matching two equally wrong renderings is not enough.
   const exchangeLayout=await page.locator('#chat-thread .ghost').evaluate(root=>{
@@ -180,28 +182,50 @@ async function reviewLoading(browser){
       },shot.toString('base64'))
     }
   }
-  console.log('13 stable templates, alternate records and Still pixels in both themes passed')
-  const preview=process.env.SILHOUETTE_PREVIEW_URL||base
-  await page.goto(preview+'/?silhouette&tab=open#blog-post')
+  console.log(exampleCount,'stable templates, alternate records and Still pixels in both themes passed')
+  const preview=previewServer||base
+  await page.goto(preview+'/?skelecho&tab=open#blog-post')
   await page.waitForSelector('.stage .ghost .bone')
-  if(await page.locator('.preview-switch').count()||process.env.SILHOUETTE_PREVIEW_URL){
+  if(await page.locator('.preview-switch').count()||previewServer){
     await page.waitForSelector('#blog-post .in-place .bone')
     if(!await page.locator('main[data-motion=Shimmer]').count())throw Error('Unexpected default motion')
     await page.locator('.preview-switch').getByText('Original',{exact:true}).click()
     const url=new URL(page.url())
-    if(url.searchParams.get('tab')!=='open'||url.hash!=='#blog-post')throw Error('Lost target URL')
-    url.searchParams.delete('silhouette')
-    await page.goto(url.href)
-    await page.waitForSelector('.stage .ghost .bone')
-    if(await page.locator('.preview-switch,.in-place,.actual[aria-busy=true]').count())throw Error('Preview leaked into normal route')
+    if(url.search!=='?tab=open&skelecho&view=original'||url.hash!=='#blog-post')throw Error('Incorrect Original URL')
+    await page.reload()
+    await page.waitForSelector('.preview-switch button[aria-pressed=true]')
+    if(!await page.locator('.preview-switch').getByText('Original',{exact:true}).evaluate(el=>el.getAttribute('aria-pressed')==='true'))
+      throw Error('Reload lost Original preview')
+    const shared=await browser.newPage()
+    await shared.goto(url.href)
+    await shared.waitForSelector('.preview-switch')
+    if(await shared.locator('.preview-switch').getByText('Original',{exact:true}).getAttribute('aria-pressed')!=='true'||
+       await shared.locator('.actual[aria-busy=true]').count())throw Error('Shared Original link lost its view')
+    await shared.locator('.preview-switch').getByText('SkelEcho',{exact:true}).click()
+    if(new URL(shared.url()).search!=='?tab=open&skelecho')throw Error('Original view parameter did not clear')
+    await shared.goto(preview+'/?tab=open&view=original#blog-post')
+    await shared.waitForSelector('.stage .ghost .bone')
+    if(await shared.locator('.preview-switch,.in-place,.actual[aria-busy=true]').count())throw Error('view=original enabled preview without skelecho')
+    for(const suffix of ['', '&view=original']){
+      await shared.goto(preview+'/?silhouette'+suffix+'#profile')
+      await shared.waitForURL(preview+'/?skelecho'+suffix+'#profile')
+      const selected=shared.locator('.preview-switch button[aria-pressed=true]')
+      if(await selected.textContent()!==(suffix?'Original':'SkelEcho'))throw Error('Legacy link lost its view')
+    }
+    await shared.close()
   }
   await page.goto(preview+'/?silhouette=0&animation=still')
   await page.waitForSelector('.stage .ghost .bone')
   const toolbar=page.locator('.preview-switch')
-  if(!await toolbar.count()&&!process.env.SILHOUETTE_PREVIEW_URL){
-    console.log('Production preview disabled. Set SILHOUETTE_PREVIEW_URL to the dev server for interaction checks.')
+  if(!await toolbar.count()&&!previewServer){
+    console.log('Production preview disabled. Set SKELECHO_PREVIEW_URL to the dev server for interaction checks.')
   }else{
     await toolbar.waitFor()
+    if(new URL(page.url()).search!=='?skelecho&view=original')throw Error('Legacy Original link did not normalize')
+    await page.reload()
+    await page.waitForSelector('main[data-motion=Still] .preview-switch')
+    await page.waitForSelector('.browser-demo')
+    await page.waitForSelector('.review-demo')
     const group=page.locator('.stage .actual [data-preview-actions] button')
     const bounds=()=>page.locator('.stage').evaluateAll(rows=>rows.map(r=>[r.offsetTop,r.offsetHeight]))
     for(const width of [1280,375]){
@@ -209,8 +233,9 @@ async function reviewLoading(browser){
       await page.evaluate(()=>document.fonts.ready)
       await page.waitForTimeout(250)
       const layout=await bounds()
-      await toolbar.getByText('Silhouette',{exact:true}).click()
+      await toolbar.getByText('SkelEcho',{exact:true}).click()
       await page.waitForSelector('.stage .in-place .bone')
+      if(new URL(page.url()).search!=='?skelecho&animation=still')throw Error('Lost animation on returning to SkelEcho')
       if(await group.count()!==4||await toolbar.evaluate(el=>getComputedStyle(el).position!=='fixed'))throw Error('Preview controls')
       for(const target of await group.all()){
         await target.hover()
@@ -224,17 +249,377 @@ async function reviewLoading(browser){
       const saved=await state()
       if(JSON.stringify(layout)!==JSON.stringify(await bounds()))throw Error('Layout changed while pinned '+width)
       await toolbar.getByText('Original',{exact:true}).click()
+      if(new URL(page.url()).search!=='?skelecho&view=original')throw Error('Incorrect Original view or animation parameter')
       if(saved!==await state()||JSON.stringify(layout)!==JSON.stringify(await bounds()))throw Error('Lost original state')
     }
     console.log('Preview actions, layout and state passed')
   }
   await page.close()
 }
+async function reviewProjectLinks(browser){
+  const page=await browser.newPage({viewport:{width:320,height:740},reducedMotion:'reduce'})
+  const credit=fs.readFileSync('README.md','utf8').match(/^Loading states built with .+$/m)[0]
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'clipboard',{value:{
+      writeText:async text=>{
+        if(window.denyCopy)throw new Error('Permission denied')
+        window.copiedText=text
+      }
+    }})
+  })
+  await page.goto(base+'/#agent-skill')
+  const links=page.locator('.project-links')
+  const star=links.getByRole('link',{name:'Star on GitHub'})
+  const copy=links.getByRole('button',{name:'Copy citation'})
+  const notice=page.getByRole('region',{name:'Support SkelEcho'})
+  const prompt=page.locator('#agent-skill .agent-prompt').last()
+  const trigger=prompt.locator('button.icon-only')
+  const checkNotice=async title=>{
+    await notice.getByText(title,{exact:true}).waitFor({timeout:2000})
+    if(await notice.count()!==1||await notice.getByRole('link',{name:'Star on GitHub'}).getAttribute('href')!==await star.getAttribute('href'))
+      throw Error('Expected a single reminder linking to the project')
+    if(!await notice.evaluate(el=>{
+      const box=el.getBoundingClientRect()
+      return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth
+    }))throw Error('Reminder clipped')
+  }
+  if(await star.getAttribute('href')!=='https://github.com/yix2614/skelecho')throw Error('Wrong Star destination')
+  const command=page.locator('#agent-skill .agent-prompt').first()
+  const install=fs.readFileSync('README.md','utf8').match(/^npx skills add .+$/m)[0]
+  if(await page.locator('#agent-skill .content-switch').count()||install!=='npx skills add yix2614/skelecho -g')
+    throw Error('Expected a single installation command')
+  await command.getByRole('button',{name:'Copy install command'}).click()
+  await checkNotice('Install command copied')
+  if(await page.evaluate(()=>window.copiedText)!==install||await command.locator('p').textContent()!==install)
+    throw Error('Installation command differs from README')
+  await star.focus()
+  await page.keyboard.press('Tab')
+  if(!await copy.evaluate(el=>el===document.activeElement))throw Error('Cannot tab to citation')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button',{name:'Copied!'}).waitFor({timeout:2000})
+  if(await page.evaluate(()=>window.copiedText)!==credit)throw Error('Citation differs from README')
+  await checkNotice('Citation copied')
+  if(await notice.getByRole('button',{name:'Copy citation'}).count())throw Error('Redundant citation action')
+  await page.evaluate(()=>{window.denyCopy=true})
+  await copy.click({timeout:5000})
+  const manual=page.getByRole('textbox',{name:'Copy this Markdown citation manually.'})
+  if(await manual.inputValue()!==credit||!await manual.evaluate(el=>
+    el===document.activeElement&&el.selectionStart===0&&el.selectionEnd===el.value.length
+  ))throw Error('Expected a selected citation when clipboard access is blocked')
+  if(await notice.count())throw Error('Unexpected reminder on copy failure')
+  if(await page.evaluate(()=>document.body.scrollWidth>innerWidth))throw Error('Citation overflows on mobile')
+  await page.evaluate(()=>{window.denyCopy=false})
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await checkNotice('Prompt copied')
+  if(await page.evaluate(()=>window.copiedText)!==await prompt.locator('p').textContent())throw Error('Prompt changed')
+  await page.keyboard.press('Tab')
+  if(!await notice.getByRole('link').evaluate(el=>el===document.activeElement))throw Error('Cannot tab to Star')
+  await notice.getByRole('button',{name:'Copy citation'}).click()
+  await notice.getByText('Copied!',{exact:true}).waitFor({timeout:2000})
+  if(await page.evaluate(()=>window.copiedText)!==credit||await notice.count()!==1)throw Error('Reminder citation failed')
+  await page.keyboard.press('Escape')
+  if(await notice.count()||!await trigger.evaluate(el=>el===document.activeElement))throw Error('Reminder focus not restored')
+  const sync=page.locator('#sync ~ .agent-prompt')
+  await sync.getByRole('button',{name:'Copy sync prompt'}).click()
+  await sync.getByRole('button',{name:'Copied'}).waitFor({timeout:2000})
+  if(await page.evaluate(()=>window.copiedText)!==await sync.locator('p').textContent())throw Error('Sync prompt changed')
+  if(await notice.count())throw Error('Dismissed reminder returned')
+  await page.close()
+  console.log('Star link, copy reminders, keyboard and clipboard fallback passed')
+}
+async function reviewToolbarLoop(browser){
+  const page=await browser.newPage({viewport:{width:975,height:916},reducedMotion:'no-preference'})
+  const start=new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({time:start})
+  await page.goto(base+'/')
+  const demo=page.locator('.browser-demo')
+  await demo.waitFor()
+  await page.clock.pauseAt(new Date(+start+60000))
+  await demo.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await demo.getByRole('button',{name:'Pause toolbar demo'}).waitFor({state:'attached'})
+  await page.clock.runFor(4000)
+  if(await demo.locator('.browser-address').textContent()!=='localhost:3000/profile?skelecho&view=original'||
+    await demo.getAttribute('data-loading')!=='false')throw Error('Automatic Original URL mismatch')
+  await page.clock.runFor(5500)
+  if(await demo.getAttribute('data-motion')!=='Wave')throw Error('Toolbar demo did not autoplay')
+  await page.clock.runFor(1200)
+  if(await demo.locator('.preview-toolbar').count()||await demo.getAttribute('data-motion')!=='Shimmer')
+    throw Error('Toolbar demo did not loop back to the URL step')
+  await page.clock.runFor(2000)
+  await demo.getByRole('button',{name:'Original',exact:true}).focus()
+  await page.keyboard.press('Enter')
+  await page.clock.runFor(11000)
+  if(!await demo.getByRole('button',{name:'Replay toolbar demo'}).count()||await demo.getAttribute('data-loading')!=='false')
+    throw Error('Autoplay overrode the manual toolbar selection')
+  await page.close()
+  console.log('Toolbar autoplay, loop and manual takeover passed')
+}
+async function reviewBrowserDemo(browser){
+  const page=await browser.newPage({viewport:{width:320,height:800},reducedMotion:'reduce'})
+  page.setDefaultTimeout(5000)
+  await page.goto(base+'/?animation=still#preview')
+  const demo=page.locator('.browser-demo')
+  const bar=demo.locator('.preview-toolbar')
+  const menu=bar.locator('.dropdown-trigger')
+  const address=demo.locator('.browser-address')
+  async function checkMotionSpacing(){
+    const {before,after,arrow}=await menu.evaluate(button=>{
+      const label=document.createRange()
+      label.selectNodeContents(button.firstChild)
+      const text=label.getBoundingClientRect()
+      const motion=button.parentElement
+      const line=motion.getBoundingClientRect().left
+      const thickness=parseFloat(getComputedStyle(motion,'::before').borderLeftWidth)
+      return {
+        before:line-motion.previousElementSibling.getBoundingClientRect().right,
+        after:text.left-line-thickness,
+        arrow:button.querySelector('svg').getBoundingClientRect().left-text.right
+      }
+    })
+    if(before<12||Math.abs(before-after)>.5||Math.abs(arrow-6)>.5)
+      throw Error('Uneven preview toolbar spacing '+JSON.stringify({before,after,arrow}))
+  }
+  await bar.waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  await page.waitForSelector('.review-scene',{state:'attached'})
+  const dots=await page.locator('.show-slide,.browser-page,.review-scene').evaluateAll(els=>els.map(el=>getComputedStyle(el).backgroundImage))
+  if(!dots[0].includes('radial-gradient')||new Set(dots).size!==1)throw Error('Demo backgrounds are inconsistent')
+  const url=page.url()
+  const effect=()=>demo.locator('.bone').first().evaluate(el=>getComputedStyle(el).animationName)
+  if(await effect()!=='none'||!await demo.getByRole('button',{name:'Replay toolbar demo'}).count())
+    throw Error('Reduced motion should start with an interactive, still preview')
+  for(const width of [320,390,1280]){
+    await page.setViewportSize({width,height:800})
+    await bar.getByText('Original',{exact:true}).click()
+    if(!await demo.locator('.profile').isVisible()||await demo.locator('.browser-bones').isVisible()||
+      await address.textContent()!=='localhost:3000/profile?skelecho&view=original')throw Error('Original preview or address mismatch')
+    if(await address.evaluate(el=>el.scrollWidth>el.clientWidth))throw Error('Clipped Original URL at '+width)
+    await bar.getByText('SkelEcho',{exact:true}).click()
+    await checkMotionSpacing()
+    await menu.click()
+    if(await bar.evaluate(el=>{
+      const frame=el.closest('.browser-window').getBoundingClientRect()
+      return [el,el.querySelector('[role=menu]')].some(item=>{
+        const r=item.getBoundingClientRect()
+        return r.left<frame.left||r.right>frame.right||r.top<frame.top||r.bottom>frame.bottom
+      })
+    }))throw Error('Toolbar or menu clipped at '+width)
+    await page.keyboard.press('Escape')
+    if(!await menu.evaluate(el=>el===document.activeElement))throw Error('Toolbar focus lost')
+  }
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const toolbarWidth=(await bar.boundingBox()).width
+  for(const [name,animation] of [['Shimmer','bone-shine'],['Pulse','pulse'],['Wave','wave'],['Still','none']]){
+    await menu.click()
+    await bar.getByRole('menuitemradio',{name}).click()
+    await checkMotionSpacing()
+    if((await bar.boundingBox()).width!==toolbarWidth)throw Error('Toolbar width changed for '+name)
+    const suffix=name==='Shimmer'?'':'&animation='+name.toLowerCase()
+    if(await effect()!==animation||!(await address.textContent()).endsWith('?skelecho'+suffix)||
+      page.url()!==url||!await page.locator('main[data-motion=Still]').count()||await page.locator('.preview-switch').count())
+      throw Error('Embedded preview state or isolation failed for '+name)
+  }
+  await demo.getByRole('button',{name:'Replay toolbar demo'}).click()
+  if(await bar.count())throw Error('Toolbar shown before navigation')
+  await bar.waitFor()
+  await bar.getByText('Original',{exact:true}).click()
+  await demo.getByRole('button',{name:'Replay toolbar demo'}).click()
+  if(await bar.count())throw Error('Replay did not restart after manual input')
+  await page.close()
+  console.log('Browser demo navigation, menu, animations, URL isolation and replay passed')
+}
+async function reviewSlider(browser){
+  const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'})
+  page.setDefaultTimeout(5000)
+  await page.goto(base+'/#slider')
+  const stage=page.locator('#slider')
+  const slider=stage.getByRole('slider',{name:'Saturation'})
+  await slider.waitFor()
+  await page.locator('.review-demo').waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  for(const width of [1280,590,320]){
+    await page.setViewportSize({width,height:900})
+    await stage.evaluate(el=>el.scrollIntoView({behavior:'instant'}))
+    await slider.press('Home')
+    const before=await stage.locator('.ghost').innerHTML()
+    const b=await slider.boundingBox()
+    const y=b.y+b.height/2
+    await page.mouse.move(b.x+10,y)
+    await page.mouse.down()
+    await page.mouse.move(b.x+b.width-10,y,{steps:8})
+    await page.mouse.up()
+    if(await slider.inputValue()!=='100')throw Error('Slider drag did not reach full saturation')
+    await slider.press('ArrowLeft')
+    if(await stage.locator('.actual .readout').textContent()!=='99%'||
+       await stage.locator('.actual img').evaluate(img=>img.style.filter)!=='saturate(99%)'||
+       await stage.locator('.ghost').innerHTML()!==before)throw Error('Slider failed to update independently')
+  }
+  await stage.locator('.preview-trigger').click()
+  await stage.locator('.reveal .readout').filter({hasText:'99%'}).waitFor()
+  await stage.locator('.inspect').click()
+  await page.locator('dialog .readout').filter({hasText:'99%'}).waitFor()
+  await page.keyboard.press('Escape')
+  await page.close()
+  console.log('Slider dragging, keyboard controls, preview and inspector state passed')
+}
+async function reviewDemo(browser){
+  const page=await browser.newPage({viewport:{width:320,height:740},reducedMotion:'reduce'})
+  page.setDefaultTimeout(4000)
+  await page.goto(base+'/#review')
+  const demo=page.locator('.review-demo')
+  await demo.getByRole('button',{name:'Play demo'}).waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  if(await demo.locator('input,.content-switch').count())throw Error('Unexpected score controls')
+  const platform=name=>page.getByRole('button',{name,exact:true}).click()
+  for(const width of [320,360,361,390,420,421,540,541,1280]){
+    await page.setViewportSize({width,height:740})
+    await platform('Native')
+    if(await page.locator('.browser-demo,.try-preview').count()||
+       (await page.locator('.native-entries dt').allTextContents()).join()!=='SwiftUI,Android,React Native,Flutter')
+      throw Error('Expected native preview instructions')
+    const prompt=await page.locator('#quick-start .agent-prompt p').first().textContent()
+    if(!prompt.startsWith('Use the SkelEcho skill to reopen the existing preview'))throw Error('Incorrect native reopen prompt')
+    if(await page.evaluate(()=>document.body.scrollWidth>innerWidth))throw Error('Native guide overflow')
+    await platform('Web')
+    await page.locator('.browser-demo').waitFor()
+    const rightEdges=await page.locator('.agent-prompt').evaluateAll(boxes=>boxes.map(box=>{
+      const button=box.querySelector('button.icon-only').getBoundingClientRect()
+      const edge=box.getBoundingClientRect().right-parseFloat(getComputedStyle(box).paddingRight)
+      const text=box.querySelector('p').getBoundingClientRect()
+      if(text.right>button.left||Math.abs(edge-button.right)>.5)throw Error('Copy button has no dedicated column')
+      return button.right
+    }))
+    if(rightEdges.length!==4||new Set(rightEdges).size!==1)throw Error('Copy buttons misaligned at '+width)
+    const sync=page.locator('.sync-demo')
+    for(const [label,lines] of [['Name only',1],['Name + team',2]]){
+      await sync.getByRole('button',{name:label}).click()
+      const aligned=await sync.evaluate((el,count)=>{
+        const text=el.querySelectorAll('[aria-label="Profile"] span')
+        const bars=el.querySelectorAll('[aria-label="Skeleton"] span i')
+        const center=node=>node.getBoundingClientRect().top+node.getBoundingClientRect().height/2
+        return text.length===count&&bars.length===count&&
+          [...text].every((line,i)=>line.scrollWidth<=line.clientWidth&&Math.abs(center(line)-center(bars[i]))<.5)
+      },lines)
+      if(!aligned)throw Error('Sync demo mismatch for '+label+' at '+width)
+    }
+    if(await page.evaluate(()=>document.body.scrollWidth>innerWidth))throw Error('Guide overflows at '+width)
+  }
+  await demo.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await demo.getByRole('button',{name:'Play demo'}).click()
+  await demo.getByRole('button',{name:'Pause demo'}).click()
+  await demo.getByRole('button',{name:'Play demo'}).waitFor()
+  await page.close()
+  console.log('Native preview guide, sync demo, reduced motion and copy alignment passed')
+}
+async function reviewScoreLoop(browser){
+  const page=await browser.newPage({viewport:{width:975,height:916},reducedMotion:'no-preference'})
+  const start=new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({time:start})
+  await page.goto(base+'/')
+  const demo=page.locator('.review-demo')
+  await demo.waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  await page.clock.pauseAt(new Date(+start+60000))
+  const center=()=>demo.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await center()
+  const button=demo.getByRole('button')
+  await demo.getByRole('button',{name:'Pause demo'}).waitFor({state:'attached'})
+  const {capture,assess}=require('./.agents/skills/skelecho/scripts/visual-bounds.cjs')
+  async function sample(){
+    const card=await demo.locator('.review-card').elementHandle()
+    return page.evaluate(capture,{
+      origin:await demo.locator('.review-scene').elementHandle(),
+      layout:card,visual:card,paints:[card],
+      neighbors:await demo.locator('.match-header,.match-board,.match-jersey').elementHandles()
+    })
+  }
+  const score=()=>demo.evaluate(root=>{
+    const scene=root.querySelector('.review-scene').getBoundingClientRect()
+    function measure(el){
+      const rect=el.getBoundingClientRect()
+      return {left:rect.left-scene.left,right:rect.right-scene.left,opacity:Number(getComputedStyle(el).opacity)}
+    }
+    const measureAll=selector=>Array.from(root.querySelectorAll(selector),measure)
+    return {bars:measureAll('.match-score i'),digits:measureAll('.match-score b'),
+      colon:measure(root.querySelector('.match-colon')),height:root.offsetHeight}
+  })
+  const first=await score()
+  const original=await sample()
+  if(first.bars.length!==2||first.bars.some(b=>b.opacity!==1)||first.digits.some(t=>t.opacity!==0)||
+     first.colon.opacity!==0||Math.abs(first.bars[0].right-first.bars[1].left)>.1)
+    throw Error('The first pass should show one continuous bar')
+  await page.clock.runFor(2400)
+  const drag=await demo.locator('.score-outline').boundingBox()
+  if(!drag||drag.width<=0||drag.width>=first.bars[1].right-first.bars[0].left||
+    !await demo.locator('.score-selection .demo-pointer').count())throw Error('Missing score selection drag')
+  await page.clock.runFor(800)
+  if(!await demo.locator('.score-note').count())throw Error('Missing score note')
+  await page.clock.runFor(1000)
+  const text=()=>demo.locator('.score-instruction').textContent()
+  const typed=await text()
+  const prompt=await page.locator('.review-demo + .agent-prompt p').textContent()
+  if(!typed||!prompt.startsWith(typed)||typed===prompt)throw Error('Expected a partially typed prompt')
+  await button.press('Space')
+  await page.clock.runFor(600)
+  if(await text()!==typed||await button.getAttribute('aria-label')!=='Play demo')throw Error('Score demo did not pause')
+  await button.press('Space')
+  await page.clock.runFor(1200)
+  if(await text()!==prompt)throw Error('Demo and copy prompt differ')
+  for(const width of [320,360,361,390,420,421,540,541,1280,975]){
+    await page.setViewportSize({width,height:916})
+    await center()
+    const fits=await demo.evaluate(el=>{
+      const box=selector=>el.querySelector(selector).getBoundingClientRect()
+      const scene=box('.review-scene'),note=box('.score-note'),card=box('.review-card')
+      const selection=box('.score-guide'),score=box('.match-score'),text=box('.score-instruction')
+      const hint=document.createRange()
+      hint.selectNodeContents(el.querySelector('figcaption').lastChild)
+      const label=hint.getBoundingClientRect()
+      return selection.left<score.left&&selection.right>score.right&&
+        note.top>card.bottom&&note.bottom<scene.bottom&&note.left>scene.left&&note.right<scene.right&&
+        text.left>=note.left&&text.right<=note.right&&Math.abs(note.left+note.right-score.left-score.right)<2&&
+        Math.abs(label.left+label.right-scene.left-scene.right)<3
+    })
+    if(!fits)throw Error('Selection, note or caption misaligned at '+width)
+  }
+  await page.clock.runFor(850)
+  const guides=await demo.locator('.score-guide span').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect()))
+  if(guides.length!==2||guides[0].right>=guides[1].left)throw Error('Expected the selection to split with the score')
+  await page.clock.runFor(1050)
+  const frame=await score()
+  if(frame.colon.opacity<=0||frame.bars[0].right>=frame.colon.left||frame.bars[1].left<=frame.colon.right||
+     await demo.locator('.score-selection,.score-note').count())throw Error('Bad transition after splitting the score')
+  await page.clock.runFor(500)
+  const refined=await score()
+  const skeleton=await sample()
+  await page.clock.runFor(1450)
+  const loaded=await score()
+  if(loaded.digits.length!==2||loaded.digits.some(t=>t.opacity!==1)||loaded.bars.some(b=>b.opacity!==0)||
+    loaded.colon.opacity!==1||loaded.height!==first.height)throw Error('Expected two scores and a visible colon')
+  if(refined.colon.opacity!==1||refined.digits.some(t=>t.opacity!==0)||
+    refined.bars.some((b,i)=>b.opacity!==1||Math.abs(b.left-loaded.digits[i].left)>1||
+      Math.abs(b.right-loaded.digits[i].right)>1))throw Error('Score placeholders do not match digits')
+  const result=assess({original,skeleton,restored:await sample()})
+  if(result.action!=='pass'&&result.issues.some(issue=>issue.code!=='REVIEW_REQUIRED'||
+    issue.reason!=='Independent evidence required: paint effect'))throw Error(JSON.stringify(result))
+  await page.clock.runFor(2100)
+  if(JSON.stringify(await score())!==JSON.stringify(first)||await button.getAttribute('aria-label')!=='Pause demo')
+    throw Error('Score demo did not loop')
+  await page.close()
+  console.log('Score selection, note, playback, alignment and loop passed')
+}
 async function main(){
 const browser=await chromium.launch({channel:'chrome'})
 try{
+await reviewProjectLinks(browser)
+await reviewToolbarLoop(browser)
+await reviewBrowserDemo(browser)
+await reviewSlider(browser)
+await reviewScoreLoop(browser)
+await reviewDemo(browser)
 await reviewLoading(browser)
-// No React, long-text toggle, component names or silhouette attributes.
+// No React, long-text toggle, component names or skelecho attributes.
 const fixture=await browser.newPage()
 await fixture.setContent(`<style>
 body{background:white;font:16px/20px monospace}
@@ -414,9 +799,10 @@ async function auditLayout(page,width){
 }
 const livePage=await browser.newPage({reducedMotion:'reduce'})
 await livePage.goto(base+'/?source=live&structure=base')
+await livePage.waitForSelector('.stage .ghost > .measured .bone')
 for(const width of [320,375,590,591,1280]){
   const [preset,live]=await Promise.all([auditLayout(p,width),auditLayout(livePage,width)])
-  if(preset.length!==13||live.length!==13)throw Error('Missing example at '+width)
+  if(preset.length!==exampleCount||live.length!==exampleCount)throw Error('Missing example at '+width)
   for(const [i,{id,boxes}] of preset.entries()){
     const expected=live[i]
     if(id!==expected.id||!boxes.length||boxes.length!==expected.boxes.length)throw Error('Shape count '+id+' at '+width)
@@ -434,7 +820,7 @@ async function loadExample(live,long=false,contract=false){
   if(contract)params.set('structure','base')
   if(long)params.set('text','long')
   await p.goto(base+'/?'+params)
-  await p.waitForSelector('.stage .ghost .bone')
+  await p.waitForSelector(live&&contract?'.stage .ghost > .measured .bone':'.stage .ghost .bone')
   await p.evaluate(()=>document.fonts.ready)
   await p.addStyleTag({content:'.stage .pair{transition:none!important}.stage{overflow:visible!important}.stage .pair{width:calc(2 * var(--test-width, 304px) + var(--space-6))!important}'})
 }
@@ -457,11 +843,12 @@ await checkRepeatedWidths(false)
 await take('content-dynamic')
 await measuredMode.click()
 await p.waitForURL(url=>url.searchParams.get('width')==='measured'&&url.hash==='#dashboard')
+await p.waitForSelector('#settings .ghost > .measured .bone')
 await checkRepeatedWidths(true)
 await p.locator('#settings').screenshot({path:out+'settings-measured.png'})
 await take('content-static')
 await p.reload()
-await p.waitForSelector('#dashboard .bone')
+await p.waitForSelector('#dashboard .ghost > .measured .bone')
 if(await measuredMode.getAttribute('aria-pressed')!=='true'||await p.locator('.stage .template').count())
   throw Error('Static text controls or URL')
 await p.locator('#dashboard .inspect').click()
@@ -478,7 +865,7 @@ await p.goto(base+'/?layers=1#order-summary')
 await p.waitForSelector('#order-summary .template .bone')
 await p.evaluate(()=>document.fonts.ready)
 if(await p.locator('.layer-trigger,.layer-list,.layer-guide').count()||
-   await p.locator('.stage .preview-trigger').count()!==13||await p.locator('.stage .inspect').count()!==13)
+   await p.locator('.stage .preview-trigger').count()!==exampleCount||await p.locator('.stage .inspect').count()!==exampleCount)
    throw Error('Unexpected example actions')
 for(const [id,count] of [['order-summary',2],['project-board',3],['team-access',2]]){
   const stage=p.locator('#'+id)
@@ -499,12 +886,17 @@ for(const [id,count] of [['order-summary',2],['project-board',3],['team-access',
   }
   if(id==='project-board')await stage.getByRole('button',{name:'Complete Cover photography'}).click()
   if(id==='team-access'){
-    await stage.locator('.actual select').first().selectOption('View')
+    const role=stage.getByRole('button',{name:'Mina Lee access: Edit'})
+    await role.click()
+    const access=p.getByRole('menu',{name:'Mina Lee access'})
+    await access.getByRole('menuitemradio',{name:'Edit',checked:true}).waitFor()
+    await access.getByRole('menuitemradio',{name:'View'}).click()
+    if(await access.count())throw Error('Access menu stayed open')
     await stage.getByRole('switch').click()
     await stage.getByText('Members only').waitFor()
     await stage.locator('.preview-trigger').click()
     await stage.locator('.reveal').getByText('Members only').waitFor()
-    if(await stage.locator('.reveal select').first().inputValue()!=='View')throw Error('Preview reset role')
+    if(await stage.locator('.reveal .role-select button').first().textContent()!=='View')throw Error('Preview reset role')
   }
   await stage.locator('.template').waitFor()
   if(await stage.locator('.ghost').innerHTML()!==layout)throw Error('Interaction mutated template')
@@ -536,15 +928,31 @@ await p.goto(base+'/#notification-list')
 await p.waitForSelector('.tools .content-switch')
 if(await p.locator('.tools input,.tools .source,[aria-label="Last line width"],.adjust-motion,a[href="/prebuilt.html"],a[href="/design-system"]').count())throw Error('Unexpected navigation or test controls')
 if(await p.locator('.modes').count())throw Error('Unexpected detail controls')
-for(const id of ['notification-list','order-summary','team-access','project-board','profile','dashboard','settings','chat-thread','blog-post','article','social-feed'])
+for(const id of ['notification-list','order-summary','team-access','project-board','profile','dashboard','settings','slider','chat-thread','blog-post','article','social-feed'])
   await p.locator('#'+id).screenshot({path:out+id+'-ui.png'})
 await p.goto(base)
 await p.waitForSelector('.ghost .bone')
-if(await p.locator('.tools button').count()!==2||await p.locator('.tools select').count()!==1||
-   await p.locator('.tools [aria-label="Animation"]').count()!==1)throw Error('Unexpected toolbar controls')
+const animationButton=p.locator('.tools .dropdown-trigger')
+const animationMenu=p.locator('#playground > [role=menu][aria-label=Animation]')
+async function chooseAnimation(name){
+  await animationButton.click()
+  await animationMenu.getByRole('menuitemradio',{name,exact:true}).click()
+  if(await animationMenu.count()||await animationButton.textContent()!==name)throw Error('Animation selection failed '+name)
+}
+if(await p.locator('.tools button').count()!==3||await p.locator('select').count()||
+   await animationButton.count()!==1)throw Error('Unexpected toolbar controls')
 await p.setViewportSize({width:320,height:740})
 await p.evaluate(()=>document.fonts.ready)
 await take('tail-mobile')
+await animationButton.press('Enter')
+await animationMenu.getByRole('menuitemradio',{name:'Shimmer',checked:true}).waitFor()
+await p.keyboard.press('ArrowDown')
+if(await p.evaluate(()=>document.activeElement.textContent)!=='Pulse')throw Error('Animation arrow key')
+await p.keyboard.press('Escape')
+if(await animationMenu.count()||!await animationButton.evaluate(b=>b===document.activeElement))throw Error('Animation escape')
+await animationButton.click()
+await p.mouse.click(4,4)
+if(await animationMenu.count())throw Error('Animation outside click')
 if(await p.locator('.tools').evaluate(el=>el.clientHeight>100))throw Error('Tall mobile toolbar')
 if(await p.locator('.contents').isVisible())throw Error('Unexpected mobile navigation')
 await p.locator('#text-sizing h2 a').click()
@@ -556,7 +964,7 @@ const resources=[]
 cold.on('request',req=>resources.push(req.url()))
 await cold.goto(base+'/prebuilt.html')
 const exported=await cold.locator('main img').evaluateAll(imgs=>imgs.filter(i=>i.complete&&i.naturalWidth>0).length)
-if(exported!==13||resources.some(url=>{
+if(exported!==exampleCount||resources.some(url=>{
   const {pathname,origin}=new URL(url)
   return origin!==new URL(base).origin || !(pathname.endsWith('.svg') || pathname==='/prebuilt.html')
 }))throw Error('Unexpected cold preview: '+resources)
@@ -602,7 +1010,7 @@ await p.locator('.index-links a[href="#examples"]').click()
 await p.waitForSelector('.index-links a[href="#examples"][aria-current]')
 await p.locator('.index-links a[href="#playground"]').click()
 await p.waitForSelector('.index-links a[href="#playground"][aria-current]')
-if(await p.locator('.stage .template').count()!==13)throw Error('Not in template mode')
+if(await p.locator('.stage .template').count()!==exampleCount)throw Error('Not in template mode')
 if(await p.locator('#notification-list .ghost .bone').count()!==12)throw Error('Expected four badges and eight text lines')
 const update=p.locator('.update').first()
 const pill=()=>update.evaluate(el=>{
@@ -710,28 +1118,39 @@ for(const width of [390,320,590,591,640,720,721,768,960,961,1000,1024,1280,1440,
   if(width===390||width===591)await take('mobile'+width)
   const extra=await p.evaluate(()=>document.body.scrollWidth-innerWidth)
   if(extra)throw Error('Overflow at '+width)
-  if(!await p.evaluate(()=>{
+  if(!await p.evaluate(count=>{
     const guide=document.querySelector('#text-sizing').getBoundingClientRect()
     const sections=[...document.querySelectorAll('#examples,.tools,.stage .pair')]
     const footer=document.querySelector('.lab>footer')
     const mobile=matchMedia('(max-width:960px)').matches
-    if(sections.length!==15||Boolean(footer.offsetWidth)!==mobile)return false
+    if(sections.length!==count+2||Boolean(footer.offsetWidth)!==mobile)return false
     if(mobile)sections.push(footer)
-    else if(!document.querySelector('.contents .design-credit')?.offsetWidth)return false
+    else if(!document.querySelector('.contents .site-credit')?.offsetWidth)return false
     return sections.every(el=>{
       const box=el.getBoundingClientRect()
       return box.left===guide.left&&box.right===guide.right
     })
-  }))throw Error('Examples outside reading column at '+width)
-  if(await p.evaluate(()=>{
-    const toggle=document.querySelector('.theme-toggle')
-    return getComputedStyle(toggle).position==='fixed'&&toggle.getBoundingClientRect().right>document.querySelector('.pair').getBoundingClientRect().left
-  }))throw Error('Theme control overlaps example at '+width)
+  },exampleCount))throw Error('Examples outside reading column at '+width)
+  if(!await p.evaluate(()=>{
+    const site=document.querySelector('.site-actions')
+    const toggle=site.querySelector('.theme-toggle').getBoundingClientRect()
+    const repo=site.querySelector('a')
+    const icon=repo.getBoundingClientRect()
+    const credits=[...document.querySelectorAll('.site-credit')].filter(el=>el.offsetWidth)
+    const project=credits[0]?.querySelector('a')
+    const mobile=matchMedia('(max-width:960px)').matches
+    const guide=document.querySelector('.reading-column').getBoundingClientRect()
+    return credits.length===2&&credits[0].querySelector('span').textContent==='GitHub'&&
+      project.textContent==='SkelEcho'&&project.href===repo.href&&
+      project.closest(mobile?'footer':'.contents')&&repo.href==='https://github.com/yix2614/skelecho'&&
+      icon.width>=32&&toggle.width===icon.width&&toggle.top===icon.top&&toggle.right<icon.left&&
+      (mobile?icon.bottom<=guide.top&&icon.right<=guide.right:icon.right<guide.left)
+  }))throw Error('GitHub links or theme control misplaced at '+width)
 }
 await p.setViewportSize({width:1280,height:900})
 
 await p.emulateMedia({reducedMotion:'no-preference'})
-await p.locator('.tools [aria-label="Animation"]').selectOption('Wave')
+await chooseAnimation('Wave')
 await p.waitForURL(url=>url.searchParams.get('animation')==='wave')
 await checkTextLines()
 const wave=await p.locator('#notification-list .ghost .bone').evaluateAll(els=>els.map(el=>{
@@ -745,8 +1164,8 @@ await take('motion-mobile')
 if(await p.evaluate(()=>document.body.scrollWidth>innerWidth))throw Error('Motion options overflow')
 await p.keyboard.press('Escape')
 await p.setViewportSize({width:1280,height:900})
-await p.locator('.tools [aria-label="Animation"]').selectOption('Shimmer')
-await p.locator('.tools [aria-label="Animation"]').selectOption('Still')
+await chooseAnimation('Shimmer')
+await chooseAnimation('Still')
 if(await p.locator('.ghost').first().evaluate(el=>getComputedStyle(el,'::after').animationName!=='none'))throw Error('Still did not stop shimmer')
 await p.emulateMedia({reducedMotion:'reduce'})
 await p.locator('.stage .bookmark').first().click()
@@ -817,6 +1236,8 @@ await p.emulateMedia({reducedMotion:'no-preference'})
         const expected={'Order summary':2,'Project board':3,'Team access':2}[kind]
         if(expected&&g.querySelectorAll('.frame').length!==expected)failures.push('frame count')
         if(kind==='Order summary'){
+          const starts=[...el.querySelectorAll('.actual .shipping .fill')].map(label=>label.getBoundingClientRect().left)
+          if(starts.length!==3||Math.max(...starts)-Math.min(...starts)>.25)failures.push('delivery text column')
           if(rects.length!==12||rects.at(-1).right-r.left<r.width-18||Math.abs(rects[4].right-rects.at(-1).right)>.2)failures.push('order hierarchy')
           const fees=[rects[7],rects[9]]
           if(fees.some(b=>Math.abs(b.width-34)>.2)||Math.abs(fees[0].right-fees[1].right)>.2)failures.push('fee column')
@@ -850,17 +1271,20 @@ await loadExample(true)
 for(const reduce of [false,true]){
  await p.emulateMedia({reducedMotion:reduce?'reduce':'no-preference'})
  for(const animation of ['Shimmer','Pulse','Wave','Still']){
-   await p.locator('.tools [aria-label="Animation"]').selectOption(animation)
+   await chooseAnimation(animation)
    const expected=reduce||animation==='Still'?'none':animation==='Shimmer'?'bone-shine':animation.toLowerCase()
    const names=await p.locator('.stage .ghost .bone').evaluateAll(nodes=>[...new Set(nodes.map(n=>getComputedStyle(n).animationName))])
    if(names.length!==1||names[0]!==expected)throw Error('Motion preference ignored '+animation+' '+names)
  }
- await p.locator('.tools [aria-label="Animation"]').selectOption('Pulse')
+ await chooseAnimation('Pulse')
  for(const long of [false,true]){
 for(const variant of [40,'static']){
  const measured=variant==='static'
  await loadExample(true,long,!measured)
- if(measured)await measuredMode.click()
+ if(measured){
+   await measuredMode.click()
+   await p.waitForSelector('.stage .ghost > .measured .bone')
+ }
  const cases=[]
  for(const width of [220,240,260,279,280,304,340,390,460]){
   await p.evaluate(w=>document.body.style.setProperty('--test-width',w+'px'),width)
@@ -898,6 +1322,13 @@ for(const variant of [40,'static']){
         const b=s.getBoundingClientRect()
         return Math.abs(b.x-g.x-box.x+r.x)<.3&&Math.abs(b.y-g.y-box.y+r.y)<.3&&Math.abs(b.width-box.width)<.3&&Math.abs(b.height-box.height)<.3
       }))throw Error('Lost image geometry in '+pair.dataset.sample)
+    }
+    if(real.querySelector('.photo-range')){
+      const track=real.querySelector('.rail').getBoundingClientRect()
+      const rail=shapes.filter(s=>s.matches('.box')).at(-1).getBoundingClientRect()
+      if(shapes.length!==4||Math.abs(track.left-r.left-rail.left+g.left)>.3||
+        Math.abs(track.top-r.top-rail.top+g.top)>.3||Math.abs(track.width-rail.width)>.3||
+        track.height!==rail.height)throw Error('Slider should reserve only the visible track')
     }
     if(real.querySelector('.rates')&&shapes.filter(s=>!s.matches('.text')).length!==1)throw Error('Standalone radio')
     if(real.querySelector('.updates')){

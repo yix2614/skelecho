@@ -1,4 +1,4 @@
-const plan=require('../src/silhouette-plan.json')
+const plan=require('../src/skelecho-plan.json')
 const fraction=v=>Number.isFinite(v)&&v>0&&v<=1
 const validText=v=>typeof v==='string'&&v.trim().length>0
 function validWidth(r){
@@ -15,7 +15,7 @@ for(const r of plan){
      r.action!=='width'&&!validText(r.reviewIf)||
      ['width','inline'].includes(r.action)&&!validWidth(r)||
      r.action==='inline'&&(!Number.isInteger(r.count)||r.count<2))
-    throw Error('Invalid silhouette decision '+JSON.stringify(r))
+    throw Error('Invalid skelecho decision '+JSON.stringify(r))
   seen.add(r.selector)
 }
 module.exports=plan

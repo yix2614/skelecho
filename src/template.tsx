@@ -3,7 +3,7 @@ import {flushSync} from 'react-dom'
 import presets from './templates.json'
 import type {Sample} from './examples'
 import type {Layout,Shape} from './scan'
-import {SilhouetteShapes} from './silhouette'
+import {SkelEchoShapes} from './skelecho'
 
 type Snapshot=[number,number[][]]
 const sets=presets as unknown as Record<Sample,Record<number,Snapshot>>
@@ -11,7 +11,7 @@ const kinds=['box','text','frame','portrait','stack-item'] as const
 
 // Interpolate positions and sizes between samples with matching structure.
 // At a wrap breakpoint use a single intact layout. Never pair unrelated lines.
-export function layoutFor(kind:Sample,width:number):Layout{
+function layoutFor(kind:Sample,width:number):Layout{
   const samples=sets[kind]
   if(!samples)return {height:0,boxes:[]}
   const sizes=Object.keys(samples).map(Number)
@@ -36,7 +36,7 @@ export function layoutFor(kind:Sample,width:number):Layout{
 
 // This component does not accept content, a reference to the live UI, or an
 // API payload. ResizeObserver watches only its own available inline size.
-export const TemplateSilhouette=memo(function TemplateSilhouette({kind,lastLine}:{kind:Sample,lastLine:number}){
+export const TemplateSkelEcho=memo(function TemplateSkelEcho({kind,lastLine}:{kind:Sample,lastLine:number}){
   const root=useRef<HTMLDivElement>(null)
   const [width,setWidth]=useState(304)
   useLayoutEffect(()=>{
@@ -50,5 +50,5 @@ export const TemplateSilhouette=memo(function TemplateSilhouette({kind,lastLine}
     observer.observe(el)
     return ()=>observer.disconnect()
   },[])
-  return <div ref={root} className="template"><SilhouetteShapes layout={layoutFor(kind,width)} lastLine={lastLine}/></div>
+  return <div ref={root} className="template"><SkelEchoShapes layout={layoutFor(kind,width)} lastLine={lastLine}/></div>
 })

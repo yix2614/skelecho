@@ -1,6 +1,6 @@
 import {useExampleValue,basis,alternate,slots} from './example-state'
 import {CheckIcon} from '@phosphor-icons/react/dist/icons/Check'
-import {CaretDownIcon} from '@phosphor-icons/react/dist/icons/CaretDown'
+import {Dropdown} from './dropdown'
 import {GlobeSimpleIcon} from '@phosphor-icons/react/dist/icons/GlobeSimple'
 import {LockSimpleIcon} from '@phosphor-icons/react/dist/icons/LockSimple'
 import {CalendarBlankIcon} from '@phosphor-icons/react/dist/icons/CalendarBlank'
@@ -90,11 +90,8 @@ export function TeamAccess({long}:{long:boolean}){
               <span className="sub">{long?['Creative direction','Editorial design','Product photography'][i]:['Design','Editorial','Photo'][i]}</span>
             </div>
             {basis||i===0?<span className="sub owner">{basis?'Role':'Owner'}</span>:
-              <div className="role-select">
-                <select aria-label={name+' access'} value={roles[i]}
-                  onChange={e=>setRoles(roles.map((role,j)=>j===i?e.target.value:role))}><option>Edit</option><option>View</option></select>
-                <CaretDownIcon size={12}/>
-              </div>}
+              <Dropdown variant="access" label={name+' access'} value={roles[i]} options={['Edit','View']}
+                onChange={value=>setRoles(roles.map((role,j)=>j===i?value:role))}/>}
           </div>
         </div>)}
       </div>

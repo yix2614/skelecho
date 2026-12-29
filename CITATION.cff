@@ -1,10 +1,10 @@
 cff-version: 1.2.0
-message: "If you use Silhouette in your work, you can cite it using this metadata."
+message: "If you use SkelEcho in your work, you can cite it using this metadata."
 type: software
-title: Silhouette
+title: SkelEcho
 authors:
   - name: "Yi Xiang"
     website: "https://github.com/yix2614"
-repository-code: "https://github.com/yix2614/silhouette"
+repository-code: "https://github.com/yix2614/skelecho"
 url: "https://silhouette-wine.vercel.app/"
 license: MIT

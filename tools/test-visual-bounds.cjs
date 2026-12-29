@@ -3,8 +3,8 @@ const assert = require('node:assert/strict')
 const { chromium } = require(require.resolve('playwright',{paths:[
   __dirname,require('node:os').homedir()+'/.cache/codex-runtimes/codex-primary-runtime/dependencies/node'
 ]}))
-const {capture,outline,verify,assess}=require(process.env.SILHOUETTE_BOUNDS ||
-  '../.agents/skills/silhouette/scripts/visual-bounds.cjs')
+const {capture,outline,verify,assess}=require(process.env.SKELECHO_BOUNDS || process.env.SILHOUETTE_BOUNDS ||
+  '../.agents/skills/skelecho/scripts/visual-bounds.cjs')
 async function test(){
   const browser=await chromium.launch({channel:'chrome'})
   try{

@@ -31,7 +31,7 @@ const groups = [
 export function DesignSystem({ theme }: { theme: Theme }) {
   const [values, setValues] = useState<Record<string, string>>({});
   useEffect(() => {
-    document.title = 'Design system — Prompt Glossary';
+    document.title = 'Design system — SkelEcho';
     const styles = getComputedStyle(document.documentElement);
     setValues(Object.fromEntries(groups.flatMap(({ tokens }) =>
       tokens.map(([name]) => [name, styles.getPropertyValue('--' + name).trim()]),

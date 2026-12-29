@@ -12,7 +12,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; }
 button:focus-visible, a:focus-visible, [role=slider]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .shell { width: min(var(--measure-gallery), calc(100% - 2 * var(--page-gutter))); margin-inline: auto; }
-.site-header:not([hidden]) { min-height: var(--space-16); display: flex; align-items: center; justify-content: space-between; }
+.site-header { min-height: var(--space-16); display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.site-actions { margin-left: auto; display: flex; gap: var(--space-2); }
+@media (max-width: 490px) {
+  .site-header .nav-link { order: 1; width: 100%; padding-inline: 0; }
+}
 .brand { display: flex; width: fit-content; align-items: center; gap: 8px; color: var(--foreground); text-decoration: none; font-weight: 580; font-size: 18px; line-height: 24px; letter-spacing: -.04em; }
 @media (prefers-reduced-motion: no-preference) {
   .brand:is(:hover, :focus-visible) svg {
@@ -48,11 +52,7 @@ footer a:hover { color: var(--foreground); }
   from { --theme-ripple-radius: 0px; }
   to { --theme-ripple-radius: var(--theme-ripple-end); }
 }
-.theme-toggle {
-  position: fixed;
-  z-index: 20;
-  left: max(20px, env(safe-area-inset-left));
-  bottom: max(20px, env(safe-area-inset-bottom));
+.site-actions :is(button,a) {
   display: grid;
   place-items: center;
   width: var(--control-height-md);
@@ -65,11 +65,10 @@ footer a:hover { color: var(--foreground); }
   cursor: pointer;
   transition: color var(--duration-fast), border-color var(--duration-fast);
 }
-.theme-toggle:hover { color: var(--foreground); border-color: var(--detail-muted); }
+.site-actions :is(button,a):hover { color: var(--foreground); border-color: var(--detail-muted); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; transition-delay: 0ms !important; }
-
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
 
 .nav-link {

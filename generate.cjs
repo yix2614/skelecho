@@ -51,8 +51,8 @@ async function generate(){
     }).join('\n')
     fs.writeFileSync('public/prebuilt.html',`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="/silhouette.svg?v=4">
-<title>Prebuilt silhouettes · Silhouette</title>
+<link rel="icon" type="image/svg+xml" href="/skelecho.svg?v=5">
+<title>Prebuilt skeletons · SkelEcho</title>
 <style>
 ${fs.readFileSync('src/tokens.css','utf8')}
 body{margin:var(--space-6) auto;width:min(var(--measure-gallery),90%);background:var(--background);color:var(--foreground);font:var(--text-sm)/1.5 var(--font-sans)}
@@ -66,8 +66,8 @@ img{display:block;width:100%;height:auto;margin:var(--space-5) 0 0}
 @media(max-width:960px){body{padding:0;margin-top:32px}body>a{position:static;display:inline-block;margin-bottom:var(--space-6)}}
 @media(max-width:650px){main{grid-template-columns:1fr}body{width:min(304px,90%)}}
 </style>
-<a href="/">← Silhouette</a>
-<h1>Prebuilt silhouettes</h1>
+<a href="/">← SkelEcho</a>
+<h1>Prebuilt skeletons</h1>
 <p>Before data · 304 px sample width · 40% last line of paragraphs. Select an example to open its SVG.</p>
 <main>
 ${gallery}

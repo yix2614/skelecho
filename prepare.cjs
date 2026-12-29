@@ -42,7 +42,7 @@ async function prepare(){
     await page.waitForSelector('.stage .actual')
     await page.evaluate(plan=>{
       for(const rule of plan)if(!Array.from(document.querySelectorAll('.stage .actual')).some(root=>root.querySelector(rule.selector)))
-        throw Error('Unmatched silhouette selector '+rule.selector)
+        throw Error('Unmatched skelecho selector '+rule.selector)
     },require('./tools/validate-plan.cjs'))
     await page.goto(base+'?structure=base')
     await page.waitForSelector('.stage .actual')
