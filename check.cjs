@@ -1143,12 +1143,13 @@ for(const width of [390,320,590,591,640,720,721,768,960,961,1000,1024,1280,1440,
     const guide=document.querySelector('.reading-column').getBoundingClientRect()
     return credits.length===2&&credits[0].querySelector('span').textContent==='GitHub'&&
       notices.length===1&&notices[0].textContent==='© 2026 Yi Xiang'&&
-      notices[0].closest(mobile?'footer':'.contents')&&notices[0].href===repo.href+'#license'&&
+      notices[0].closest(mobile?'footer':'.contents')&&notices[0].href==='https://x.com/yixiang6688'&&
+      notices[0].target==='_blank'&&notices[0].relList.contains('noopener')&&
       project.textContent==='SkelEcho'&&project.href===repo.href&&
       project.closest(mobile?'footer':'.contents')&&repo.href==='https://github.com/yix2614/skelecho'&&
       icon.width>=32&&toggle.width===icon.width&&toggle.top===icon.top&&toggle.right<icon.left&&
       (mobile?icon.bottom<=guide.top&&icon.right<=guide.right:icon.right<guide.left)
-  }))throw Error('GitHub links or theme control misplaced at '+width)
+  }))throw Error('Invalid GitHub link, copyright link or theme control at '+width)
 }
 await p.setViewportSize({width:1280,height:900})
 

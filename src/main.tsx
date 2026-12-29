@@ -90,7 +90,8 @@ const chapters=[
 ] as const
 
 function Copyright(){
-  return <a className="site-copyright" href={repository+'#license'} title="Copyright and license">© 2026 Yi Xiang</a>
+  return <a className="site-copyright" href="https://x.com/yixiang6688" target="_blank" rel="noopener noreferrer"
+    title="Yi Xiang on X">© 2026 Yi Xiang</a>
 }
 
 function Credits(){
