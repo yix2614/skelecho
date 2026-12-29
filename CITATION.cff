@@ -2,9 +2,24 @@ cff-version: 1.2.0
 message: "If you use SkelEcho in your work, you can cite it using this metadata."
 type: software
 title: SkelEcho
+version: "1.0.0"
+date-released: "2026-12-29"
+abstract: >-
+  SkelEcho is an agent skill for building skeleton loading states from existing
+  user interfaces. It guides coding agents through identifying content that is
+  still loading, grouping placeholders, previewing changes and checking that
+  skeletons stay aligned as layouts change. It supports Web, SwiftUI, React
+  Native, Android and Flutter. The accompanying website includes 14 interactive
+  examples.
 authors:
-  - name: "Yi Xiang"
+  - given-names: Yi
+    family-names: Xiang
     website: "https://github.com/yix2614"
+keywords:
+  - skeleton screens
+  - loading states
+  - user interface design
+  - coding agents
 repository-code: "https://github.com/yix2614/skelecho"
 url: "https://skelecho.vercel.app/"
 license: MIT
